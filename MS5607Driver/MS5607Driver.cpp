@@ -6,6 +6,7 @@
  ******************************************************************************** */
 /************************************ * INCLUDES ************************************/
 #include "MS5607Driver.hpp"
+#include "DMATransfer.hpp"
 #include "stm32h7xx_hal_gpio.h"
 /************************************ * PRIVATE MACROS AND DEFINES ************************************/
 /************************************ * VARIABLES ************************************/
@@ -143,14 +144,14 @@ uint16_t MS5607_Driver::readCalibrationCoefficients(uint8_t PROM_READ_CMD)
 
     HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_RESET);
 
-    HAL_SPI_Transmit(hspi, &PROM_READ_CMD, CMD_SIZE, CMD_TIMEOUT);
+    DMAControl::TransferSync(hspi, &PROM_READ_CMD, nullptr, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 
     // Read the first byte (bits 15-8)
-    HAL_SPI_TransmitReceive(hspi, &READ_BYTE_CMD, &dataInBuffer, CMD_SIZE, CMD_TIMEOUT);
+    DMAControl::TransferSync(hspi, &READ_BYTE_CMD, &dataInBuffer, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
     uint16_t coefficient = dataInBuffer << 8;
 
     // Read the second byte (bits 7-0)
-    HAL_SPI_TransmitReceive(hspi, &READ_BYTE_CMD, &dataInBuffer, CMD_SIZE, CMD_TIMEOUT);
+    DMAControl::TransferSync(hspi, &READ_BYTE_CMD, &dataInBuffer, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
     coefficient += dataInBuffer;
 
     HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_SET);
@@ -180,7 +181,7 @@ void MS5607_Driver::loadCalibration()
 void MS5607_Driver::resetBarometer()
 {
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_RESET);
-	HAL_SPI_Transmit(hspi, &RESET_CMD, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &RESET_CMD, nullptr, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 	osDelay(4); // 2.8ms reload after Reset command
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_SET);
 
@@ -198,25 +199,25 @@ uint32_t MS5607_Driver::getPressureReading()
 
 	// Tell the barometer to convert the pressure to a digital value with an over-sampling ratio of 2048
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_RESET);
-	HAL_SPI_Transmit(hspi, &ADC_D1_CONV_CMD, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &ADC_D1_CONV_CMD, nullptr, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_SET);
 
 	osDelay(6); // 4.54 ms max at OSR 2048. osDelay(n) can return after n-1 ticks, so keep a full tick spare
 
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_RESET);
 
-	HAL_SPI_Transmit(hspi, &ADC_READ_CMD, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &ADC_READ_CMD, nullptr, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 
 	// Read the first byte (bits 23-16)
-	HAL_SPI_TransmitReceive(hspi, &READ_BYTE_CMD, &dataInBuffer, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &READ_BYTE_CMD, &dataInBuffer, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 	pressureReading = dataInBuffer << 16;
 
 	// Read the second byte (bits 15-8)
-	HAL_SPI_TransmitReceive(hspi, &READ_BYTE_CMD, &dataInBuffer, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &READ_BYTE_CMD, &dataInBuffer, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 	pressureReading += dataInBuffer << 8;
 
 	// Read the third byte (bits 7-0)
-	HAL_SPI_TransmitReceive(hspi, &READ_BYTE_CMD, &dataInBuffer, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &READ_BYTE_CMD, &dataInBuffer, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 	pressureReading += dataInBuffer;
 
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_SET);
@@ -235,25 +236,25 @@ uint32_t MS5607_Driver::getTemperatureReading()
 
 	// Tell the barometer to convert the temperature to a digital value with an over-sampling ratio of 1024
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_RESET);
-	HAL_SPI_Transmit(hspi, &ADC_D2_CONV_CMD, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &ADC_D2_CONV_CMD, nullptr, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_SET);
 
 	osDelay(4); // 2.28 ms max at OSR 1024. osDelay(n) can return after n-1 ticks, so keep a full tick spare
 
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_RESET);
 
-	HAL_SPI_Transmit(hspi, &ADC_READ_CMD, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &ADC_READ_CMD, nullptr, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 
 	// Read the first byte (bits 23-16)
-	HAL_SPI_TransmitReceive(hspi, &ADC_READ_CMD, &dataInBuffer, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &ADC_READ_CMD, &dataInBuffer, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 	temperatureReading = dataInBuffer << 16;
 
 	// Read the second byte (bits 15-8)
-	HAL_SPI_TransmitReceive(hspi, &ADC_READ_CMD, &dataInBuffer, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &ADC_READ_CMD, &dataInBuffer, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 	temperatureReading += dataInBuffer << 8;
 
 	// Read the third byte (bits 7-0)
-	HAL_SPI_TransmitReceive(hspi, &ADC_READ_CMD, &dataInBuffer, CMD_SIZE, CMD_TIMEOUT);
+	DMAControl::TransferSync(hspi, &ADC_READ_CMD, &dataInBuffer, static_cast<uint16_t>(CMD_SIZE), CMD_TIMEOUT);
 	temperatureReading += dataInBuffer;
 
 	HAL_GPIO_WritePin(cs_gpio, cs_pin, GPIO_PIN_SET);

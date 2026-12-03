@@ -6,6 +6,7 @@
  */
 
 #include <LSM6DO32Driver.h>
+#include "DMATransfer.hpp"
 #include <cstring>
 
 /* @brief Initialize the driver. Must be called before any other functions can be used.
@@ -49,7 +50,7 @@ bool LSM6DO32_Driver::SetRegister(LSM6DSO32_REGISTER_t reg, uint8_t val)
 
 	uint8_t data[2] = {(uint8_t)(0b00000000 | (reg & 0x7F)), val};
 	CSLow();
-	HAL_StatusTypeDef result = HAL_SPI_Transmit(hspi, data, 2, 1000);
+	HAL_StatusTypeDef result = DMAControl::TransferSync(hspi, data, nullptr, 2, 1000);
 	CSHigh();
 	return result == HAL_OK;
 }
@@ -64,7 +65,7 @@ uint8_t LSM6DO32_Driver::GetRegister(LSM6DSO32_REGISTER_t reg)
 	uint8_t data[2] = {(uint8_t)(0b10000000 | (reg & 0x7F)), SPI_DUMMY_BYTE};
 	uint8_t incoming[2] = {0, 0}; // first byte is dummy byte
 	CSLow();
-	HAL_SPI_TransmitReceive(hspi, data, incoming, 2, 1000); // second incoming byte is response
+	DMAControl::TransferSync(hspi, data, incoming, 2, 1000); // second incoming byte is response
 	CSHigh();
 	return incoming[1];
 }
@@ -84,7 +85,7 @@ void LSM6DO32_Driver::GetMultipleRegisters(LSM6DSO32_REGISTER_t startreg, int nu
 
 	CSLow();
 	uint8_t temp[numBytes + 1];
-	HAL_SPI_TransmitReceive(hspi, transmit, temp, numBytes + 1, 1000);
+	DMAControl::TransferSync(hspi, transmit, temp, static_cast<uint16_t>(numBytes + 1), 1000);
 	memcpy(out, &temp[1], numBytes);
 	CSHigh();
 }

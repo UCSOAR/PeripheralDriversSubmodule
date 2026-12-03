@@ -9,6 +9,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "lsm6dso.hpp"
+#include "DMATransfer.hpp"
 
 LSM6DSO_Driver::LSM6DSO_Driver()
 {
@@ -50,7 +51,7 @@ void LSM6DSO_Driver::setRegister(LSM6DSO_REGISTER_t reg, uint8_t val)
 	uint8_t tx[2] = {(uint8_t)(0b00000000 | (0x7f & reg)), val}; // write MSB must be 0 ensures MSB is 0
 	// transmit spi message
 	CSLow();
-	HAL_StatusTypeDef result = HAL_SPI_Transmit(hspi, tx, 2, 1000);
+	HAL_StatusTypeDef result = DMAControl::TransferSync(hspi, tx, nullptr, 2, 1000);
 	CSHigh();
 	if (result == HAL_OK)
 	{
@@ -68,7 +69,7 @@ uint8_t LSM6DSO_Driver::getRegister(LSM6DSO_REGISTER_t reg)
 	uint8_t rx[2] = {0, 0};
 	// transmit address of reg and recieve reg data spi message
 	CSLow();
-	HAL_StatusTypeDef result = HAL_SPI_TransmitReceive(hspi, tx, rx, 2, 1000);
+	HAL_StatusTypeDef result = DMAControl::TransferSync(hspi, tx, rx, 2, 1000);
 	CSHigh();
 	if (HAL_OK == result)
 	{
@@ -89,7 +90,7 @@ void LSM6DSO_Driver::readRegisters(uint8_t startreg, uint8_t *out, uint16_t numB
 	}
 
 	CSLow();
-	HAL_SPI_TransmitReceive(hspi, tx, rx, numBytes + 1, 1000);
+	DMAControl::TransferSync(hspi, tx, rx, static_cast<uint16_t>(numBytes + 1), 1000);
 	CSHigh();
 
 	for (uint16_t i = 0; i < numBytes; i++)

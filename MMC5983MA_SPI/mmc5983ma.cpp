@@ -9,11 +9,20 @@
 #include "stm32h7xx_hal_gpio.h"
 #include "SensorDataTypes.hpp"
 #include "main.h"
+#include "DMATransfer.hpp"
 #include <cstdint>
 
 using std::uint8_t;
 using std::uint16_t;
 using std::uint32_t;
+
+static inline void MmcDelayMs(uint32_t ms) {
+    if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {
+        vTaskDelay(pdMS_TO_TICKS(ms));
+    } else {
+        HAL_Delay(ms);
+    }
+}
 
 
 /**
@@ -86,11 +95,11 @@ MMC5983MA_Status MMC5983MA::calibrateOffset(){
     if (performSet() != MMC5983MA_Status::OK) {
         return MMC5983MA_Status::ERR_I2C;
     }
-    HAL_Delay(1); // Wait for measurement to complete
+    MmcDelayMs(1); // Wait for measurement to complete
     
     // Measure
     triggerMeasurement();
-    HAL_Delay(10); // Wait for measurement (~8ms for 100Hz BW)
+    MmcDelayMs(10); // Wait for measurement (~8ms for 100Hz BW)
     
     // Read SET data
     if (readData(setReading) != MMC5983MA_Status::OK) {
@@ -102,11 +111,11 @@ MMC5983MA_Status MMC5983MA::calibrateOffset(){
     if (performReset() != MMC5983MA_Status::OK) {
         return MMC5983MA_Status::ERR_I2C;
     }
-    HAL_Delay(1); // Wait for measurement to complete
+    MmcDelayMs(1); // Wait for measurement to complete
 
     // Measure
     triggerMeasurement();
-    HAL_Delay(10); // Wait for measurement (~8ms for 100Hz BW)
+    MmcDelayMs(10); // Wait for measurement (~8ms for 100Hz BW)
 
     // Read RESET data
     if (readData(resetReading) != MMC5983MA_Status::OK) {
@@ -133,7 +142,7 @@ MMC5983MA_Status MMC5983MA::readTemperature(float& tempOut) {
     // Trigger temperature measurement
     writeRegister(MMC5983MA_IT_CONTROL0, MMC5983MA_TM_T);
     
-    HAL_Delay(10);
+    MmcDelayMs(10);
     // data ready Poll status
     uint8_t status = readRegister(MMC5983MA_STATUS);
     if (!(status & MMC5983MA_MEAS_T_DONE)) {
@@ -197,7 +206,7 @@ void MMC5983MA::writeRegister(std::uint8_t reg, std::uint8_t value) {
     HAL_GPIO_WritePin(_csPort, _csPin, GPIO_PIN_RESET);
 
     // Use our wrapper to transmit the 2 bytes
-    HAL_SPI_Transmit(_hspi, txBuffer, 2, 150);
+    DMAControl::TransferSync(_hspi, txBuffer, nullptr, 2, 150);
 
     // Pull CS High to deselect the chip
     HAL_GPIO_WritePin(_csPort, _csPin, GPIO_PIN_SET);
@@ -210,7 +219,7 @@ uint8_t MMC5983MA::readRegister(uint8_t reg){
     uint8_t rx_data[] = {0, 0};
 
     HAL_GPIO_WritePin(_csPort, _csPin, GPIO_PIN_RESET);
-	HAL_SPI_TransmitReceive(_hspi, cmd_byte, rx_data, 2, 1000);
+	DMAControl::TransferSync(_hspi, cmd_byte, rx_data, 2, 1000);
 	HAL_GPIO_WritePin(_csPort, _csPin, GPIO_PIN_SET);
 
 
@@ -235,7 +244,7 @@ void MMC5983MA::readRegisters(std::uint8_t reg, std::uint8_t* buffer, std::uint8
     HAL_GPIO_WritePin(_csPort, _csPin, GPIO_PIN_RESET);
 
     // 2. Send the command/address byte
-    HAL_SPI_TransmitReceive(_hspi, tx, rx, len + 1, 150);
+    DMAControl::TransferSync(_hspi, tx, rx, static_cast<uint16_t>(len + 1), 150);
     
     // Pull CS High
     HAL_GPIO_WritePin(_csPort, _csPin, GPIO_PIN_SET);

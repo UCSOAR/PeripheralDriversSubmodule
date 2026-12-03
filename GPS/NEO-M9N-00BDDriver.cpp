@@ -1,5 +1,6 @@
 
 #include "NEO-M9N-00BDriver.hpp"
+#include "DMATransfer.hpp"
 #include "SystemDefines.hpp"
 #include <cstring>
 #include <cstdlib>
@@ -54,7 +55,7 @@ bool NEOM9N00B::valSetLType(uint32_t keyId, uint8_t value){
 	msg[sizeof(msg) - 1] = ckB;
 
 	csLow();
-	HAL_StatusTypeDef status = HAL_SPI_Transmit(_hspi, msg, sizeof(msg), 100);
+	HAL_StatusTypeDef status = DMAControl::TransferSync(_hspi, msg, nullptr, static_cast<uint16_t>(sizeof(msg)), 100);
 	csHigh();
 
 	if (status != HAL_OK) {
@@ -103,7 +104,7 @@ bool NEOM9N00B::valSetU1Type(uint32_t keyId, uint8_t value){
 		msg[sizeof(msg) - 1] = ckB;
 
 		csLow();
-		HAL_StatusTypeDef status = HAL_SPI_Transmit(_hspi, msg, sizeof(msg), 100);
+		HAL_StatusTypeDef status = DMAControl::TransferSync(_hspi, msg, nullptr, static_cast<uint16_t>(sizeof(msg)), 100);
 		csHigh();
 
 		if (status != HAL_OK) {
@@ -143,7 +144,7 @@ bool NEOM9N00B::waitForAck(uint8_t expectedClass, uint8_t expectedId, uint32_t t
 
 	for (uint16_t reads = 0; reads < MAX_READS && (HAL_GetTick() - start) < timeoutMs; reads++) {
 		csLow();
-		HAL_StatusTypeDef st = HAL_SPI_TransmitReceive(_hspi, txDummy, &window[carry], CHUNK, 100);
+		HAL_StatusTypeDef st = DMAControl::TransferSync(_hspi, txDummy, &window[carry], static_cast<uint16_t>(CHUNK), 100);
 		csHigh();
 		if (st != HAL_OK) {
 			SOAR_PRINT("GPS ACK wait: SPI read failed HAL=%d\n", (int)st);
@@ -206,7 +207,7 @@ bool NEOM9N00B::readBytes(uint8_t* rxBuf, uint16_t len)
     memset(txDummy, 0xFF, len);
 
     csLow();
-    HAL_StatusTypeDef status = HAL_SPI_TransmitReceive(_hspi, txDummy, rxBuf, len, HAL_MAX_DELAY);
+    HAL_StatusTypeDef status = DMAControl::TransferSync(_hspi, txDummy, rxBuf, static_cast<uint16_t>(len), 100);
     csHigh();
 
     return (status == HAL_OK);
